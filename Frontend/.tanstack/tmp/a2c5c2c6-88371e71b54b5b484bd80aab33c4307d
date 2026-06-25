@@ -1,0 +1,161 @@
+import { createFileRoute } from '@tanstack/react-router'
+
+import { useState, useRef, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Send, MessageSquareHeart, Plus } from "lucide-react";
+import { mockChat, recentChats, symptomChips } from "@/lib/mock-data";
+import { Disclaimer } from "@/components/site/Disclaimer";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/dashboard/chatbot")({
+  head: () => ({ meta: [{ title: "Chatbot - MediAssist AI" }] }),
+  component: ChatbotPage,
+});
+
+type Msg = { role: "ai" | "user"; text: string };
+
+function ChatbotPage() {
+  const [messages, setMessages] = useState<Msg[]>(mockChat as Msg[]);
+  const [input, setInput] = useState("");
+  const [typing, setTyping] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const safeRecentChats = recentChats || [];
+  const safeSymptomChips = symptomChips || [];
+  const safeMessages = messages || [];
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [messages, typing]);
+
+  function send(text: string) {
+    const t = text.trim();
+    if (!t) return;
+
+    setMessages((m) => [...m, { role: "user", text: t }]);
+    setInput("");
+    setTyping(true);
+
+    setTimeout(() => {
+      setMessages((m) => [
+        ...m,
+        {
+          role: "ai",
+          text: `Thanks for sharing your symptoms: "${t}". Based on your symptoms, you should consult a suitable doctor/specialist. I will not suggest any medicine. Doctor recommendations will be fetched from MongoDB through the backend later.`,
+        },
+      ]);
+      setTyping(false);
+    }, 900);
+  }
+
+  return (
+    <div className="flex h-screen">
+      <aside className="hidden lg:flex flex-col w-72 border-r border-border bg-card/40">
+        <div className="p-4 border-b border-border flex items-center justify-between">
+          <h2 className="font-semibold">Conversations</h2>
+          <Button size="sm" variant="ghost">
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <ul className="flex-1 overflow-auto p-2 space-y-1">
+          {safeRecentChats.map((c, i) => (
+            <li
+              key={i}
+              className={cn(
+                "flex items-center gap-3 p-3 rounded-lg cursor-pointer hover:bg-accent/60",
+                i === 0 && "bg-accent/80"
+              )}
+            >
+              <MessageSquareHeart className="h-4 w-4 text-primary" />
+              <div className="min-w-0">
+                <div className="text-sm truncate">{c.title}</div>
+                <div className="text-xs text-muted-foreground">{c.time}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <div className="p-4 md:p-6 border-b border-border">
+          <h1 className="font-semibold text-lg">MediAssist Chat</h1>
+          <p className="text-xs text-muted-foreground">
+            Describe your symptoms - I will suggest the right doctor, not
+            medicines.
+          </p>
+        </div>
+
+        <div ref={scrollRef} className="flex-1 overflow-auto p-4 md:p-6 space-y-4">
+          {safeMessages.map((m, i) => (
+            <div
+              key={i}
+              className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}
+            >
+              <div
+                className={cn(
+                  "max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm",
+                  m.role === "user"
+                    ? "bg-[image:var(--gradient-hero)] text-primary-foreground rounded-br-sm"
+                    : "bg-card border border-border rounded-bl-sm"
+                )}
+              >
+                {m.text}
+              </div>
+            </div>
+          ))}
+
+          {typing && (
+            <div className="flex">
+              <div className="bg-card border border-border rounded-2xl rounded-bl-sm px-4 py-3 flex gap-1">
+                <span className="h-2 w-2 rounded-full bg-primary/60 animate-bounce [animation-delay:-0.2s]" />
+                <span className="h-2 w-2 rounded-full bg-primary/60 animate-bounce [animation-delay:-0.1s]" />
+                <span className="h-2 w-2 rounded-full bg-primary/60 animate-bounce" />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="p-4 md:p-6 border-t border-border space-y-3 bg-card/40">
+          <Disclaimer />
+
+          <div className="flex flex-wrap gap-2">
+            {safeSymptomChips.map((s) => (
+              <button
+                key={s}
+                onClick={() => send(s)}
+                className="text-xs px-3 py-1.5 rounded-full border border-border bg-card hover:bg-accent transition"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(input);
+            }}
+            className="flex gap-2"
+          >
+            <Input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Type your symptoms to find the right doctor..."
+            />
+            <Button
+              type="submit"
+              className="bg-[image:var(--gradient-hero)] shadow-[var(--shadow-soft)]"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
